@@ -16,6 +16,15 @@ struct SessionDetailView: View {
     private var isLoadingMore = false
 
     @State
+    private var scrollAnchorId: String?
+
+    @State
+    private var initialScrollDone = false
+
+    @State
+    private var isSimplified = true
+
+    @State
     private var todos: [SessionTodo] = []
 
     @State
@@ -35,6 +44,20 @@ struct SessionDetailView: View {
 
     private var filteredMessages: [Message] {
         var messages = session.messages
+
+        // Simplified mode: only user prompts + assistant text responses
+        if isSimplified {
+            messages = messages.filter { msg in
+                switch msg.role {
+                case .user:
+                    return msg.isUserPrompt
+                case .assistant:
+                    return msg.textAndToolSegments.contains { if case .text = $0 { return true }; return false }
+                default:
+                    return false
+                }
+            }
+        }
 
         // Text search filter
         let query = appState.sessionSearchQuery.trimmingCharacters(in: .whitespaces).lowercased()
@@ -103,6 +126,8 @@ struct SessionDetailView: View {
         .background(PoirotTheme.Colors.bgApp)
         .onChange(of: session.id) {
             visibleCount = Self.pageSize
+            initialScrollDone = false
+            scrollAnchorId = nil
             loadTodos()
             loadFacets()
         }
@@ -170,6 +195,23 @@ struct SessionDetailView: View {
                 }
 
                 Spacer()
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isSimplified.toggle()
+                    }
+                } label: {
+                    Image(systemName: isSimplified ? "eye" : "eye.slash")
+                        .font(PoirotTheme.Typography.small)
+                        .foregroundStyle(isSimplified ? PoirotTheme.Colors.textTertiary : PoirotTheme.Colors.accent)
+                        .frame(width: 30, height: 30)
+                        .background(
+                            RoundedRectangle(cornerRadius: PoirotTheme.Radius.sm)
+                                .fill(isSimplified ? Color.clear : PoirotTheme.Colors.accentDim)
+                        )
+                }
+                .buttonStyle(.plain)
+                .help(isSimplified ? "Show full content" : "Simplified view")
             }
 
             Text(
@@ -262,38 +304,53 @@ struct SessionDetailView: View {
                     if messages.isEmpty {
                         emptyState
                     } else {
-                        Color.clear
-                            .frame(height: 1)
-                            .id("session-top")
-
                         let bubbleWidth = (geo.size.width - PoirotTheme.Spacing.xxxl * 2) * 0.75
-                        let visible = Array(messages.prefix(visibleCount).enumerated())
-                        let hasMore = visibleCount < messages.count
+                        let startIndex = max(0, messages.count - visibleCount)
+                        let visible = Array(messages[startIndex...])
+                        let hasOlder = startIndex > 0
                         let toolResults = Self.buildToolResultLookup(session.messages)
 
                         LazyVStack(spacing: PoirotTheme.Spacing.lg) {
+                            // Top sentinel: triggers loading older messages when it scrolls into view
+                            if hasOlder {
+                                Color.clear
+                                    .frame(height: 1)
+                                    .id("session-top")
+                                    .onAppear {
+                                        guard !isLoadingMore else { return }
+                                        let anchorId = visible.first?.id
+                                        isLoadingMore = true
+                                        visibleCount += Self.pageSize
+                                        // Next run loop: layout has updated, scroll to keep anchor in place
+                                        DispatchQueue.main.async {
+                                            if let anchorId {
+                                                proxy.scrollTo(anchorId, anchor: .top)
+                                            }
+                                            isLoadingMore = false
+                                        }
+                                    }
+
+                                HStack {
+                                    Spacer()
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .opacity(isLoadingMore ? 1 : 0)
+                                    Spacer()
+                                }
+                                .frame(height: 24)
+                            }
+
                             let query = appState.sessionSearchQuery.trimmingCharacters(in: .whitespaces)
-                            ForEach(visible, id: \.offset) { index, message in
+                            ForEach(Array(visible.enumerated()), id: \.element.id) { index, message in
                                 BubbleRow(
                                     message: message,
-                                    turnNumber: index + 1,
+                                    turnNumber: startIndex + index + 1,
                                     maxBubbleWidth: bubbleWidth,
                                     toolResults: toolResults,
                                     highlightQuery: query,
-                                    activeToolFilters: appState.activeToolFilters
+                                    activeToolFilters: appState.activeToolFilters,
+                                    isSimplified: isSimplified
                                 )
-                            }
-
-                            if hasMore {
-                                Color.clear
-                                    .frame(height: 1)
-                                    .onAppear {
-                                        isLoadingMore = true
-                                        visibleCount += Self.pageSize
-                                    }
-                                    .onDisappear {
-                                        isLoadingMore = false
-                                    }
                             }
                         }
                         .padding(PoirotTheme.Spacing.xxxl)
@@ -303,39 +360,32 @@ struct SessionDetailView: View {
                         .frame(height: 1)
                         .id("bottom")
                 }
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    let distanceFromBottom = geometry.contentSize.height
-                        - geometry.contentOffset.y
-                        - geometry.containerSize.height
-                    return distanceFromBottom > 100
-                } action: { _, isScrolledUp in
-                    showScrollToBottom = isScrolledUp
+                .trackScrollToBottom($showScrollToBottom)
+                .task(id: session.id) {
+                    // Reset per-session state
+                    visibleCount = Self.pageSize
+                    showScrollToBottom = false
+                    initialScrollDone = false
+                    // Wait for layout to complete before scrolling to bottom
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                    initialScrollDone = true
                 }
                 .overlay(alignment: .bottom) {
-                    if showScrollToBottom || isLoadingMore {
+                    if showScrollToBottom {
                         Button {
                             withAnimation(.easeInOut(duration: 0.4)) {
                                 proxy.scrollTo("bottom", anchor: .bottom)
                             }
                         } label: {
-                            Group {
-                                if isLoadingMore {
-                                    ProgressView()
-                                        .controlSize(.small)
-                                } else {
-                                    Image(systemName: "arrow.down")
-                                        .font(PoirotTheme.Typography.bodyMedium)
-                                        .foregroundStyle(PoirotTheme.Colors.textSecondary)
+                            Image(systemName: "arrow.down")
+                                .font(PoirotTheme.Typography.bodyMedium)
+                                .foregroundStyle(PoirotTheme.Colors.textSecondary)
+                                .frame(width: 36, height: 36)
+                                .background { GlassBackground(in: .circle) }
+                                .overlay {
+                                    Circle().stroke(PoirotTheme.Colors.border.opacity(0.3), lineWidth: 0.5)
                                 }
-                            }
-                            .frame(width: 36, height: 36) // scroll-to-bottom FAB
-                            .background {
-                                GlassBackground(in: .circle)
-                            }
-                            .overlay {
-                                Circle()
-                                    .stroke(PoirotTheme.Colors.border.opacity(0.3), lineWidth: 0.5)
-                            }
                         }
                         .buttonStyle(.plain)
                         .padding(.bottom, PoirotTheme.Spacing.md)
@@ -391,6 +441,7 @@ private struct BubbleRow: View {
     let toolResults: [String: ToolResult]
     var highlightQuery: String = ""
     var activeToolFilters: Set<String> = []
+    var isSimplified: Bool = false
 
     @Environment(\.provider)
     private var provider
@@ -398,12 +449,21 @@ private struct BubbleRow: View {
     var body: some View {
         switch message.role {
         case .user:
-            UserBubble(
-                message: message,
-                turnNumber: turnNumber,
-                maxBubbleWidth: maxBubbleWidth,
-                highlightQuery: highlightQuery
-            )
+            if message.isUserPrompt {
+                UserBubble(
+                    message: message,
+                    turnNumber: turnNumber,
+                    maxBubbleWidth: maxBubbleWidth,
+                    highlightQuery: highlightQuery
+                )
+            } else {
+                // Injected content (tool results, skill bodies, interrupt notices):
+                // render inline on the Claude side without a "You" label.
+                ToolResultsRow(
+                    message: message,
+                    maxBubbleWidth: maxBubbleWidth
+                )
+            }
         case .assistant:
             AssistantBubble(
                 message: message,
@@ -412,7 +472,8 @@ private struct BubbleRow: View {
                 provider: provider,
                 toolResults: toolResults,
                 highlightQuery: highlightQuery,
-                activeToolFilters: activeToolFilters
+                activeToolFilters: activeToolFilters,
+                isSimplified: isSimplified
             )
         case .system:
             EmptyView()
@@ -510,6 +571,95 @@ private struct UserBubble: View {
         return message.toolResultBlocks
             .map(\.content)
             .joined(separator: "\n\n")
+    }
+}
+
+// MARK: - Injected Content Row (non-user-prompt messages rendered inline, no "You" label)
+
+private struct ToolResultsRow: View {
+    let message: Message
+    let maxBubbleWidth: CGFloat
+
+    var body: some View {
+        HStack(alignment: .top, spacing: PoirotTheme.Spacing.md) {
+            Spacer().frame(width: 28) // align with Claude's content column
+
+            VStack(alignment: .leading, spacing: PoirotTheme.Spacing.xs) {
+                // Tool results (expandable blocks)
+                ForEach(message.toolResultBlocks) { result in
+                    ToolResultBlock(result: result)
+                }
+                // Injected text (skill bodies, interrupt notices, etc.)
+                if !message.toolResultBlocks.isEmpty || !message.textContent.isEmpty {
+                    if message.toolResultBlocks.isEmpty, !message.textContent.isEmpty {
+                        InjectedTextBlock(text: message.textContent)
+                    }
+                }
+            }
+            .frame(maxWidth: maxBubbleWidth)
+
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private struct InjectedTextBlock: View {
+    let text: String
+
+    @State private var isExpanded = false
+
+    private var isLong: Bool { text.count > 200 }
+
+    private var preview: String {
+        let lines = text.components(separatedBy: .newlines)
+        return lines.prefix(2).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
+            } label: {
+                HStack(spacing: PoirotTheme.Spacing.sm) {
+                    Image(systemName: "info.circle")
+                        .font(PoirotTheme.Typography.tiny)
+                        .foregroundStyle(PoirotTheme.Colors.textTertiary)
+
+                    Text(isLong ? preview : text)
+                        .font(PoirotTheme.Typography.codeSmall)
+                        .foregroundStyle(PoirotTheme.Colors.textTertiary)
+                        .lineLimit(isLong ? 1 : 3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if isLong {
+                        Image(systemName: "chevron.right")
+                            .font(PoirotTheme.Typography.nanoSemibold)
+                            .foregroundStyle(PoirotTheme.Colors.textTertiary)
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    }
+                }
+                .padding(.horizontal, PoirotTheme.Spacing.md)
+                .padding(.vertical, PoirotTheme.Spacing.xs)
+            }
+            .buttonStyle(.plain)
+            .disabled(!isLong)
+
+            if isLong, isExpanded {
+                Divider().opacity(0.3)
+                Text(text)
+                    .font(PoirotTheme.Typography.codeSmall)
+                    .foregroundStyle(PoirotTheme.Colors.textSecondary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(PoirotTheme.Spacing.md)
+                    .background(PoirotTheme.Colors.bgCode)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: PoirotTheme.Radius.md))
+        .overlay(
+            RoundedRectangle(cornerRadius: PoirotTheme.Radius.md)
+                .stroke(PoirotTheme.Colors.border.opacity(0.5))
+        )
     }
 }
 
@@ -766,11 +916,13 @@ private struct AssistantBubble: View {
     let toolResults: [String: ToolResult]
     var highlightQuery: String = ""
     var activeToolFilters: Set<String> = []
+    var isSimplified: Bool = false
 
     var body: some View {
+        let segments = message.textAndToolSegments
         VStack(alignment: .leading, spacing: PoirotTheme.Spacing.sm) {
             ForEach(
-                Array(message.textAndToolSegments.enumerated()),
+                Array(segments.enumerated()),
                 id: \.offset
             ) { index, segment in
                 switch segment {
@@ -794,35 +946,39 @@ private struct AssistantBubble: View {
                         Spacer(minLength: 0)
                     }
                 case let .tools(tools):
-                    let filtered = activeToolFilters.isEmpty
-                        ? tools
-                        : tools.filter { activeToolFilters.contains($0.name) }
-                    if !filtered.isEmpty {
+                    if !isSimplified {
+                        let filtered = activeToolFilters.isEmpty
+                            ? tools
+                            : tools.filter { activeToolFilters.contains($0.name) }
+                        if !filtered.isEmpty {
+                            HStack(alignment: .top, spacing: PoirotTheme.Spacing.md) {
+                                if index == 0 {
+                                    avatarView
+                                } else {
+                                    Spacer().frame(width: 28)
+                                }
+                                VStack(alignment: .leading, spacing: PoirotTheme.Spacing.xs) {
+                                    ForEach(filtered) { tool in
+                                        ToolBlockView(tool: tool, result: toolResults[tool.id])
+                                    }
+                                }
+                                .frame(maxWidth: maxBubbleWidth)
+                                Spacer(minLength: 0)
+                            }
+                        }
+                    }
+                case let .thinking(text):
+                    if !isSimplified {
                         HStack(alignment: .top, spacing: PoirotTheme.Spacing.md) {
                             if index == 0 {
                                 avatarView
                             } else {
-                                Spacer().frame(width: 28) // avatar width alignment
+                                Spacer().frame(width: 28)
                             }
-                            VStack(alignment: .leading, spacing: PoirotTheme.Spacing.xs) {
-                                ForEach(filtered) { tool in
-                                    ToolBlockView(tool: tool, result: toolResults[tool.id])
-                                }
-                            }
-                            .frame(maxWidth: maxBubbleWidth)
+                            ThinkingBlockView(text: text)
+                                .frame(maxWidth: maxBubbleWidth, alignment: .leading)
                             Spacer(minLength: 0)
                         }
-                    }
-                case let .thinking(text):
-                    HStack(alignment: .top, spacing: PoirotTheme.Spacing.md) {
-                        if index == 0 {
-                            avatarView
-                        } else {
-                            Spacer().frame(width: 28) // avatar width alignment
-                        }
-                        ThinkingBlockView(text: text)
-                            .frame(maxWidth: maxBubbleWidth, alignment: .leading)
-                        Spacer(minLength: 0)
                     }
                 }
             }

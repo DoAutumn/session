@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct TranscriptParser {
+struct TranscriptParser {
     nonisolated(unsafe) private let dateFormatter: ISO8601DateFormatter = {
         let fmt = ISO8601DateFormatter()
         fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -24,6 +24,18 @@ nonisolated struct TranscriptParser {
                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any]
             else { return nil }
             return json
+        }
+
+        // Extract custom/AI title before filtering to user+assistant only
+        var customTitle: String?
+        var aiTitle: String?
+        for record in records {
+            let type = record["type"] as? String ?? ""
+            if type == "custom-title", let t = record["customTitle"] as? String, !t.isEmpty {
+                customTitle = t  // last one wins
+            } else if type == "ai-title", let t = record["aiTitle"] as? String, !t.isEmpty, aiTitle == nil {
+                aiTitle = t
+            }
         }
 
         let filtered = records.filter { record in
@@ -76,6 +88,7 @@ nonisolated struct TranscriptParser {
                 flushPendingGroup()
 
                 let content = message["content"]
+                let isUserPrompt = content is String
                 let blocks = parseUserContent(content)
                 let uuid = record["uuid"] as? String ?? UUID().uuidString
 
@@ -85,7 +98,8 @@ nonisolated struct TranscriptParser {
                     content: blocks,
                     timestamp: timestamp,
                     model: nil,
-                    tokenUsage: nil
+                    tokenUsage: nil,
+                    isUserPrompt: isUserPrompt
                 ))
             } else if type == "assistant" {
                 let msgId = message["id"] as? String ?? UUID().uuidString
@@ -120,6 +134,8 @@ nonisolated struct TranscriptParser {
             .compactMap(\.tokenUsage)
             .reduce(0) { $0 + $1.total }
 
+        let firstUserTitle = messages.first(where: { $0.isUserPrompt })?.textContent
+
         return Session(
             id: sessionId,
             projectPath: projectPath,
@@ -127,7 +143,8 @@ nonisolated struct TranscriptParser {
             startedAt: startedAt,
             model: firstModel,
             totalTokens: totalTokens,
-            fileURL: fileURL
+            fileURL: fileURL,
+            cachedTitle: customTitle ?? aiTitle ?? firstUserTitle
         )
     }
 
@@ -253,6 +270,8 @@ nonisolated struct TranscriptParser {
         var latestTimestamp: Date?
         var totalTokens = 0
         var seenMsgIds: Set<String> = []
+        var customTitle: String?
+        var aiTitle: String?
 
         for line in lines {
             guard !line.isEmpty,
@@ -260,9 +279,19 @@ nonisolated struct TranscriptParser {
                   let record = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any]
             else { continue }
 
-            guard let type = record["type"] as? String,
-                  type == "user" || type == "assistant"
-            else { continue }
+            guard let type = record["type"] as? String else { continue }
+
+            // Capture rename and AI-generated titles (last custom-title wins)
+            if type == "custom-title" {
+                if let t = record["customTitle"] as? String, !t.isEmpty { customTitle = t }
+                continue
+            }
+            if type == "ai-title" {
+                if let t = record["aiTitle"] as? String, !t.isEmpty, aiTitle == nil { aiTitle = t }
+                continue
+            }
+
+            guard type == "user" || type == "assistant" else { continue }
 
             if !isSidechain, record["isSidechain"] as? Bool == true { continue }
 
@@ -328,7 +357,7 @@ nonisolated struct TranscriptParser {
             model: firstAssistantModel,
             totalTokens: totalTokens,
             fileURL: fileURL,
-            cachedTitle: firstUserText,
+            cachedTitle: customTitle ?? aiTitle ?? firstUserText,
             cachedPreview: firstAssistantText,
             cachedTurnCount: userCount,
             firstPrompt: firstPrompt,

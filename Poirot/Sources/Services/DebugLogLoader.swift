@@ -7,7 +7,7 @@ import Foundation
 /// 2026-02-06T16:01:34.872Z [DEBUG] Loading MCP servers
 /// 2026-02-06T16:01:35.000Z [ERROR] MCP server failed to start
 /// ```
-nonisolated struct DebugLogLoader: Sendable {
+struct DebugLogLoader: Sendable {
     let claudeDebugPath: String
 
     init(claudeDebugPath: String? = nil) {

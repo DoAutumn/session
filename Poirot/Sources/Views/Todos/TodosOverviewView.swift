@@ -611,7 +611,7 @@ private struct SessionTodoCard: View {
             case .inProgress:
                 Image(systemName: "circle.dotted")
                     .foregroundStyle(PoirotTheme.Colors.accent)
-                    .symbolEffect(.breathe, isActive: !reduceMotion)
+                    .breatheSymbolEffect(isActive: !reduceMotion)
             case .pending:
                 Image(systemName: "circle")
                     .foregroundStyle(PoirotTheme.Colors.textTertiary)

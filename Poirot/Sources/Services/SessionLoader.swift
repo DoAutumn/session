@@ -1,7 +1,7 @@
 import Foundation
 
 /// Loads Claude Code session transcripts from ~/.claude/projects/
-nonisolated struct SessionLoader: SessionLoading {
+struct SessionLoader: SessionLoading {
     let claudeProjectsPath: String
 
     init(claudeProjectsPath: String? = nil) {
@@ -353,7 +353,7 @@ nonisolated struct SessionLoader: SessionLoading {
     }
 }
 
-nonisolated private struct SessionsIndex {
+private struct SessionsIndex {
     let originalPath: String?
     let entries: [Entry]
 

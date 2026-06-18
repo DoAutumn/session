@@ -34,7 +34,7 @@ struct TokenTimeSeriesEntry: Identifiable {
     let tokens: Int
 }
 
-nonisolated struct HeatmapEntry: Sendable {
+struct HeatmapEntry: Sendable {
     let date: Date
     let dateString: String
     let messages: Int

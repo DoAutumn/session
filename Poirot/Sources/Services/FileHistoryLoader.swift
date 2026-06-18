@@ -5,7 +5,7 @@ import Foundation
 /// Session JSONL files contain `file-history-snapshot` entries that map
 /// file names to content hashes. The actual file content lives in
 /// `~/.claude/file-history/<sessionId>/<hash@vN>`.
-nonisolated struct FileHistoryLoader: FileHistoryLoading {
+struct FileHistoryLoader: FileHistoryLoading {
     let claudeProjectsPath: String
     let claudeFileHistoryPath: String
 

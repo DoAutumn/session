@@ -2,7 +2,7 @@ name: Poirot
 options:
   bundleIdPrefix: com.poirot-2
   deploymentTarget:
-    macOS: "15.0"
+    macOS: "14.0"
   xcodeVersion: "26.1"
   createIntermediateGroups: true
   generateEmptyDirectories: true
@@ -21,7 +21,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
 

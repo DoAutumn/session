@@ -1,5 +1,6 @@
-nonisolated protocol HistoryLoading: Sendable {
+protocol HistoryLoading: Sendable {
     func loadAll() -> [HistoryEntry]
+    func loadSessions() -> [HistorySession]
     func entryCount() -> Int
     func delete(entry: HistoryEntry)
     @discardableResult

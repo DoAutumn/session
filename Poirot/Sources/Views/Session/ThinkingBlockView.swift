@@ -51,7 +51,7 @@ struct ThinkingBlockView: View {
                     Image(systemName: "brain.head.profile")
                         .font(PoirotTheme.Typography.micro)
                         .symbolRenderingMode(.hierarchical)
-                        .symbolEffect(.breathe, isActive: !reduceMotion && isExpanded)
+                        .breatheSymbolEffect(isActive: !reduceMotion && isExpanded)
 
                     Text("Thinking")
                         .font(PoirotTheme.Typography.tiny)

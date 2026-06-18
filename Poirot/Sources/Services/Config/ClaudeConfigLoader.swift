@@ -812,10 +812,10 @@ enum ClaudeConfigLoader {
 
 // MARK: - Installed Plugins JSON Model
 
-nonisolated private struct InstalledPlugins: Codable, Sendable {
+private struct InstalledPlugins: Codable, Sendable {
     let plugins: [String: [PluginInfo]]
 
-    nonisolated struct PluginInfo: Codable, Sendable {
+    struct PluginInfo: Codable, Sendable {
         let version: String
         let installedAt: String
     }

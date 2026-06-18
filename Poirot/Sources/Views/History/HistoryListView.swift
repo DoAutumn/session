@@ -11,7 +11,7 @@ struct HistoryListView: View {
     private var historyLoader
 
     @State
-    private var entries: [HistoryEntry] = []
+    private var sessions: [HistorySession] = []
 
     @State
     private var isLoaded = false
@@ -42,29 +42,30 @@ struct HistoryListView: View {
     private var allProjects: [String] {
         var seen = Set<String>()
         var projects: [String] = []
-        for entry in entries where seen.insert(entry.project).inserted {
-            projects.append(entry.project)
+        for session in sessions where seen.insert(session.project).inserted {
+            projects.append(session.project)
         }
         return projects
     }
 
-    private var filteredEntries: [HistoryEntry] {
-        var result = entries
+    private var filteredSessions: [HistorySession] {
+        var result = sessions
 
-        // Filter by project
         if let project = selectedProject {
             result = result.filter { $0.project == project }
         }
 
-        // Filter by search query
         let q = filterQuery.trimmingCharacters(in: .whitespaces)
         if !q.isEmpty {
             result = result
-                .compactMap { entry -> (HistoryEntry, Int)? in
-                    let displayScore = HighlightedText.fuzzyMatch(entry.display, query: q)?.score ?? 0
-                    let projectScore = HighlightedText.fuzzyMatch(entry.projectName, query: q)?.score ?? 0
-                    let best = max(displayScore, projectScore)
-                    return best > 0 ? (entry, best) : nil
+                .compactMap { session -> (HistorySession, Int)? in
+                    let snippetScore = HighlightedText.fuzzyMatch(session.snippet, query: q)?.score ?? 0
+                    let projectScore = HighlightedText.fuzzyMatch(session.projectName, query: q)?.score ?? 0
+                    let allPromptsScore = session.entries
+                        .map { HighlightedText.fuzzyMatch($0.display, query: q)?.score ?? 0 }
+                        .max() ?? 0
+                    let best = max(snippetScore, projectScore, allPromptsScore)
+                    return best > 0 ? (session, best) : nil
                 }
                 .sorted { $0.1 > $1.1 }
                 .map(\.0)
@@ -73,23 +74,22 @@ struct HistoryListView: View {
         return result
     }
 
-    private var groupedEntries: [(group: HistoryDateGroup, entries: [HistoryEntry])] {
-        let visible = Array(filteredEntries.prefix(visibleCount))
-        let grouped = Dictionary(grouping: visible) { HistoryDateGroup.group(for: $0.timestamp) }
-
+    private var groupedSessions: [(group: HistoryDateGroup, sessions: [HistorySession])] {
+        let visible = Array(filteredSessions.prefix(visibleCount))
+        let grouped = Dictionary(grouping: visible) { $0.dateGroup }
         return HistoryDateGroup.allCases.compactMap { group in
             guard let items = grouped[group], !items.isEmpty else { return nil }
-            return (group: group, entries: items)
+            return (group: group, sessions: items)
         }
     }
 
     private var countText: String {
-        let total = entries.count
-        let filtered = filteredEntries.count
+        let total = sessions.count
+        let filtered = filteredSessions.count
         if selectedProject != nil || !filterQuery.isEmpty {
-            return "\(filtered) of \(total) \(total == 1 ? "prompt" : "prompts")"
+            return "\(filtered) of \(total) \(total == 1 ? "session" : "sessions")"
         }
-        return "\(total) \(total == 1 ? "prompt" : "prompts")"
+        return "\(total) \(total == 1 ? "session" : "sessions")"
     }
 
     // MARK: - Body
@@ -106,16 +106,16 @@ struct HistoryListView: View {
 
             if !isLoaded {
                 ConfigSkeletonView(layout: appState.configLayout(for: Self.screenID))
-            } else if entries.isEmpty {
+            } else if sessions.isEmpty {
                 ConfigEmptyState(
                     icon: "clock.arrow.circlepath",
                     message: "No history found",
                     hint: "~/.claude/history.jsonl"
                 )
-            } else if filteredEntries.isEmpty {
+            } else if filteredSessions.isEmpty {
                 ConfigEmptyState(
                     icon: "magnifyingglass",
-                    message: "No prompts match your search",
+                    message: "No sessions match your search",
                     hint: "Try a different search term or project"
                 )
             } else {
@@ -130,7 +130,7 @@ struct HistoryListView: View {
                 selectedProject: $selectedProject,
                 allProjects: allProjects,
                 clearOlderThanDays: $clearOlderThanDays,
-                hasEntries: !entries.isEmpty
+                hasEntries: !sessions.isEmpty
             )
         }
         .task {
@@ -141,9 +141,7 @@ struct HistoryListView: View {
             let historyPath = FileManager.default.homeDirectoryForCurrentUser
                 .appendingPathComponent(".claude/history.jsonl").path
             let watcher = FileWatcher {
-                Task {
-                    await loadHistory()
-                }
+                Task { await loadHistory() }
             }
             watcher.start(path: historyPath)
             fileWatcher = watcher
@@ -193,15 +191,13 @@ struct HistoryListView: View {
                         .foregroundStyle(PoirotTheme.Colors.textTertiary)
                         .padding(.horizontal, PoirotTheme.Spacing.sm)
                         .padding(.vertical, PoirotTheme.Spacing.xxs)
-                        .background(
-                            Capsule().fill(PoirotTheme.Colors.bgElevated)
-                        )
+                        .background(Capsule().fill(PoirotTheme.Colors.bgElevated))
                 }
 
                 Spacer()
             }
 
-            Text("Your Claude Code prompt history across all projects")
+            Text("Your Claude Code session history across all projects")
                 .font(PoirotTheme.Typography.caption)
                 .foregroundStyle(PoirotTheme.Colors.textSecondary)
                 .lineSpacing(PoirotTheme.Spacing.xxs)
@@ -228,30 +224,27 @@ struct HistoryListView: View {
     private var historyGrid: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: PoirotTheme.Spacing.lg) {
-                ForEach(groupedEntries, id: \.group) { group, groupEntries in
+                ForEach(groupedSessions, id: \.group) { group, groupSessions in
                     dateGroupHeader(group)
 
-                    let enumerated = Array(groupEntries.enumerated())
+                    let enumerated = Array(groupSessions.enumerated())
                     let columns = balancedColumns(from: enumerated)
 
                     HStack(alignment: .top, spacing: PoirotTheme.Spacing.lg) {
                         ForEach(0 ..< 2, id: \.self) { column in
                             LazyVStack(spacing: PoirotTheme.Spacing.md) {
-                                ForEach(columns[column], id: \.element.id) { index, entry in
-                                    HistoryCard(
-                                        entry: entry,
+                                ForEach(columns[column], id: \.element.id) { index, session in
+                                    HistorySessionCard(
+                                        session: session,
                                         filterQuery: filterQuery,
-                                        onCopy: { copyPrompt(entry) },
-                                        onDelete: { deleteEntry(entry) }
+                                        onDelete: { deleteSession(session) }
                                     )
                                     .shimmerReveal(
                                         isRevealed: isRevealed,
                                         delay: Double(min(index, 7)) * 0.04,
                                         cornerRadius: PoirotTheme.Radius.md
                                     )
-                                    .onAppear {
-                                        loadMoreIfNeeded(entry: entry)
-                                    }
+                                    .onAppear { loadMoreIfNeeded(session: session) }
                                 }
                             }
                         }
@@ -268,24 +261,21 @@ struct HistoryListView: View {
     private var historyList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: PoirotTheme.Spacing.sm) {
-                ForEach(groupedEntries, id: \.group) { group, groupEntries in
+                ForEach(groupedSessions, id: \.group) { group, groupSessions in
                     dateGroupHeader(group)
 
-                    ForEach(Array(groupEntries.enumerated()), id: \.element.id) { index, entry in
-                        HistoryCard(
-                            entry: entry,
+                    ForEach(Array(groupSessions.enumerated()), id: \.element.id) { index, session in
+                        HistorySessionCard(
+                            session: session,
                             filterQuery: filterQuery,
-                            onCopy: { copyPrompt(entry) },
-                            onDelete: { deleteEntry(entry) }
+                            onDelete: { deleteSession(session) }
                         )
                         .shimmerReveal(
                             isRevealed: isRevealed,
                             delay: Double(min(index, 9)) * 0.03,
                             cornerRadius: PoirotTheme.Radius.md
                         )
-                        .onAppear {
-                            loadMoreIfNeeded(entry: entry)
-                        }
+                        .onAppear { loadMoreIfNeeded(session: session) }
                     }
                 }
             }
@@ -314,53 +304,49 @@ struct HistoryListView: View {
     // MARK: - Helpers
 
     private func balancedColumns(
-        from items: [(offset: Int, element: HistoryEntry)]
-    ) -> [[(offset: Int, element: HistoryEntry)]] {
-        var columns: [[(offset: Int, element: HistoryEntry)]] = [[], []]
+        from items: [(offset: Int, element: HistorySession)]
+    ) -> [[(offset: Int, element: HistorySession)]] {
+        var columns: [[(offset: Int, element: HistorySession)]] = [[], []]
         var heights: [Int] = [0, 0]
-
         for item in items {
-            let lineCount = item.element.display.components(separatedBy: .newlines).count
-            let weight = max(2, min(lineCount, 5))
+            let weight = max(2, min(item.element.promptCount + 1, 6))
             let shorter = heights[0] <= heights[1] ? 0 : 1
             columns[shorter].append(item)
             heights[shorter] += weight
         }
-
         return columns
     }
 
-    private func copyPrompt(_ entry: HistoryEntry) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(entry.display, forType: .string)
-        appState.showToast("Copied prompt to clipboard")
-    }
-
-    private func deleteEntry(_ entry: HistoryEntry) {
-        historyLoader.delete(entry: entry)
+    private func deleteSession(_ session: HistorySession) {
+        let sorted = session.entries.sorted { e1, e2 in
+            let i1 = Int(e1.id.split(separator: "-").last ?? "") ?? 0
+            let i2 = Int(e2.id.split(separator: "-").last ?? "") ?? 0
+            return i1 > i2
+        }
+        for entry in sorted {
+            historyLoader.delete(entry: entry)
+        }
         withAnimation(.easeInOut(duration: 0.25)) {
-            entries.removeAll { $0.id == entry.id }
+            sessions.removeAll { $0.id == session.id }
         }
         syncSidebarCount()
-        appState.showToast("Prompt deleted", icon: "trash")
+        appState.showToast("Session deleted", icon: "trash")
     }
 
-    private func loadMoreIfNeeded(entry: HistoryEntry) {
-        let allFiltered = filteredEntries
-        guard let index = allFiltered.firstIndex(of: entry) else { return }
-        guard index >= visibleCount - 5,
-              visibleCount < allFiltered.count
-        else { return }
+    private func loadMoreIfNeeded(session: HistorySession) {
+        let all = filteredSessions
+        guard let index = all.firstIndex(of: session) else { return }
+        guard index >= visibleCount - 5, visibleCount < all.count else { return }
         visibleCount += Self.pageSize
     }
 
     private func loadHistory() async {
         let loader = historyLoader
         let result = await Task.detached {
-            loader.loadAll()
+            loader.loadSessions()
         }.value
 
-        entries = result
+        sessions = result
         syncSidebarCount()
 
         if !isLoaded {
@@ -378,9 +364,8 @@ struct HistoryListView: View {
     }
 
     private var clearConfirmationTitle: String {
-        guard let days = clearOlderThanDays else { return "Delete old prompts?" }
-        let label = Self.clearOptionLabel(for: days)
-        return "Delete prompts older than \(label)?"
+        guard let days = clearOlderThanDays else { return "Delete old sessions?" }
+        return "Delete sessions older than \(Self.clearOptionLabel(for: days))?"
     }
 
     private static func clearOptionLabel(for days: Int) -> String {
@@ -396,12 +381,12 @@ struct HistoryListView: View {
     private func clearHistory(olderThanDays days: Int) {
         let removed = historyLoader.deleteOlderThan(days: days)
         guard removed > 0 else {
-            appState.showToast("No prompts older than \(Self.clearOptionLabel(for: days))")
+            appState.showToast("No sessions older than \(Self.clearOptionLabel(for: days))")
             return
         }
         let cutoff = Date().addingTimeInterval(-Double(days) * 86400)
         withAnimation(.easeInOut(duration: 0.25)) {
-            entries.removeAll { $0.timestamp < cutoff }
+            sessions.removeAll { $0.startedAt < cutoff }
         }
         syncSidebarCount()
         let label = Self.clearOptionLabel(for: days)
@@ -412,65 +397,28 @@ struct HistoryListView: View {
     }
 
     private func syncSidebarCount() {
-        appState.sidebarCounts[NavigationItem.history.id] = entries.count
+        appState.sidebarCounts[NavigationItem.history.id] = sessions.count
     }
 }
 
-// MARK: - History Card
+// MARK: - Session Card
 
-private struct HistoryCard: View {
-    let entry: HistoryEntry
+private struct HistorySessionCard: View {
+    let session: HistorySession
     var filterQuery: String = ""
-    let onCopy: () -> Void
     let onDelete: () -> Void
 
-    @State
-    private var isHovered = false
-
-    @State
-    private var copyTapped = false
-
-    @State
-    private var showDeleteConfirmation = false
+    @State private var isHovered = false
+    @State private var isExpanded = false
+    @State private var idCopied = false
+    @State private var showDeleteConfirmation = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PoirotTheme.Spacing.sm) {
-            HStack(alignment: .top, spacing: PoirotTheme.Spacing.sm) {
-                Text(HighlightedText.fuzzyAttributedString(entry.snippet, query: filterQuery))
-                    .font(PoirotTheme.Typography.bodyMedium)
-                    .foregroundStyle(PoirotTheme.Colors.textPrimary)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
-
-                Spacer()
-
-                Button {
-                    onCopy()
-                    copyTapped = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copyTapped = false }
-                } label: {
-                    Image(systemName: copyTapped ? "checkmark" : "doc.on.doc")
-                        .font(PoirotTheme.Typography.tiny)
-                        .foregroundStyle(PoirotTheme.Colors.textTertiary)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(.plain)
-                .help("Copy Prompt")
-
-                Button {
-                    showDeleteConfirmation = true
-                } label: {
-                    Image(systemName: "trash")
-                        .font(PoirotTheme.Typography.tiny)
-                        .foregroundStyle(PoirotTheme.Colors.textTertiary)
-                }
-                .buttonStyle(.plain)
-                .help("Delete Prompt")
-            }
-
-            HStack(spacing: PoirotTheme.Spacing.sm) {
+            // Header row
+            HStack(alignment: .center, spacing: PoirotTheme.Spacing.sm) {
                 Label {
-                    Text(HighlightedText.fuzzyAttributedString(entry.projectName, query: filterQuery))
+                    Text(HighlightedText.fuzzyAttributedString(session.projectName, query: filterQuery))
                 } icon: {
                     Image(systemName: "shippingbox")
                 }
@@ -484,11 +432,80 @@ private struct HistoryCard: View {
                         .fill(PoirotTheme.Colors.bgElevated)
                 )
 
+                if session.promptCount > 1 {
+                    Text("\(session.promptCount) prompts")
+                        .font(PoirotTheme.Typography.tiny)
+                        .foregroundStyle(PoirotTheme.Colors.textTertiary)
+                        .padding(.horizontal, PoirotTheme.Spacing.sm)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule().fill(PoirotTheme.Colors.bgElevated)
+                        )
+                }
+
                 Spacer()
 
-                Text(entry.timeAgo)
+                Text(session.timeAgo)
                     .font(PoirotTheme.Typography.tiny)
                     .foregroundStyle(PoirotTheme.Colors.textTertiary)
+
+                // Copy session ID
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(session.id, forType: .string)
+                    idCopied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { idCopied = false }
+                } label: {
+                    Image(systemName: idCopied ? "checkmark" : "number.square")
+                        .font(PoirotTheme.Typography.tiny)
+                        .foregroundStyle(idCopied ? PoirotTheme.Colors.green : PoirotTheme.Colors.textTertiary)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.plain)
+                .help("Copy Session ID")
+
+                // Delete
+                Button {
+                    showDeleteConfirmation = true
+                } label: {
+                    Image(systemName: "trash")
+                        .font(PoirotTheme.Typography.tiny)
+                        .foregroundStyle(PoirotTheme.Colors.textTertiary)
+                }
+                .buttonStyle(.plain)
+                .help("Delete Session")
+            }
+
+            // First prompt snippet
+            Text(HighlightedText.fuzzyAttributedString(session.snippet, query: filterQuery))
+                .font(PoirotTheme.Typography.bodyMedium)
+                .foregroundStyle(PoirotTheme.Colors.textPrimary)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            // Expand/collapse for additional prompts
+            if session.promptCount > 1 {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: PoirotTheme.Spacing.xs) {
+                        Image(systemName: "chevron.right")
+                            .font(PoirotTheme.Typography.tiny)
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        Text(isExpanded ? "Hide prompts" : "Preview all \(session.promptCount) prompts")
+                            .font(PoirotTheme.Typography.tiny)
+                    }
+                    .foregroundStyle(PoirotTheme.Colors.accent)
+                }
+                .buttonStyle(.plain)
+
+                if isExpanded {
+                    promptPreview
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -496,14 +513,41 @@ private struct HistoryCard: View {
         .cardChrome(isHovered: isHovered)
         .onHover { isHovered = $0 }
         .confirmationDialog(
-            "Delete this prompt?",
+            "Delete this session?",
             isPresented: $showDeleteConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Delete", role: .destructive) {
-                onDelete()
+            Button("Delete", role: .destructive) { onDelete() }
+        }
+    }
+
+    private var promptPreview: some View {
+        VStack(alignment: .leading, spacing: PoirotTheme.Spacing.xs) {
+            ForEach(Array(session.entries.enumerated()), id: \.element.id) { index, entry in
+                HStack(alignment: .top, spacing: PoirotTheme.Spacing.sm) {
+                    Text("\(index + 1)")
+                        .font(PoirotTheme.Typography.tiny)
+                        .foregroundStyle(PoirotTheme.Colors.textTertiary)
+                        .frame(width: 16, alignment: .trailing)
+                        .padding(.top, 2)
+
+                    Text(HighlightedText.fuzzyAttributedString(entry.snippet, query: filterQuery))
+                        .font(PoirotTheme.Typography.caption)
+                        .foregroundStyle(PoirotTheme.Colors.textSecondary)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if index < session.entries.count - 1 {
+                    Divider().opacity(0.2)
+                }
             }
         }
+        .padding(PoirotTheme.Spacing.md)
+        .background(
+            RoundedRectangle(cornerRadius: PoirotTheme.Radius.sm)
+                .fill(PoirotTheme.Colors.bgElevated)
+        )
     }
 }
 
@@ -511,13 +555,10 @@ private struct HistoryCard: View {
 
 private struct HistoryToolbarContent: ToolbarContent {
     let screenID: String
-    @Binding
-    var filterQuery: String
-    @Binding
-    var selectedProject: String?
+    @Binding var filterQuery: String
+    @Binding var selectedProject: String?
     let allProjects: [String]
-    @Binding
-    var clearOlderThanDays: Int?
+    @Binding var clearOlderThanDays: Int?
     let hasEntries: Bool
 
     @Environment(AppState.self)
@@ -532,11 +573,10 @@ private struct HistoryToolbarContent: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            projectPicker
-                .frame(width: 260)
+            projectPicker.frame(width: 260)
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            ConfigFilterField(searchQuery: $filterQuery, placeholder: "Search prompts\u{2026}")
+            ConfigFilterField(searchQuery: $filterQuery, placeholder: "Search sessions\u{2026}")
                 .frame(width: 200)
 
             clearMenu
@@ -558,9 +598,7 @@ private struct HistoryToolbarContent: ToolbarContent {
         Menu {
             Section("Clear History") {
                 ForEach(Self.clearOptions, id: \.days) { option in
-                    Button(option.label) {
-                        clearOlderThanDays = option.days
-                    }
+                    Button(option.label) { clearOlderThanDays = option.days }
                 }
             }
         } label: {
@@ -609,7 +647,6 @@ private struct HistoryToolbarContent: ToolbarContent {
                             ? PoirotTheme.Colors.accent
                             : PoirotTheme.Colors.textTertiary
                     )
-
                 Text(selectedProject.map { ($0 as NSString).lastPathComponent } ?? "All Projects")
                     .font(PoirotTheme.Typography.caption)
                     .foregroundStyle(PoirotTheme.Colors.textPrimary)

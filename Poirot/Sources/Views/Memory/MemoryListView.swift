@@ -431,7 +431,7 @@ private struct MemoryCard: View {
                         Image(systemName: "star.fill")
                             .font(PoirotTheme.Typography.tiny)
                             .foregroundStyle(PoirotTheme.Colors.accent)
-                            .symbolEffect(.breathe, isActive: isHovered)
+                            .breatheSymbolEffect(isActive: isHovered)
                     }
 
                     Text(HighlightedText.fuzzyAttributedString(memory.name, query: filterQuery))

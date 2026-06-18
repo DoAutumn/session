@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct SessionGroup: Identifiable {
+struct SessionGroup: Identifiable {
     let id: String
     let parent: Session
     let agents: [Session]

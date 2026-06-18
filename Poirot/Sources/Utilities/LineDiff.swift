@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct DiffLine: Identifiable, Equatable {
+struct DiffLine: Identifiable, Equatable {
     let id: Int
     let kind: Kind
     let text: String
@@ -14,7 +14,7 @@ nonisolated struct DiffLine: Identifiable, Equatable {
     }
 }
 
-nonisolated enum LineDiff {
+enum LineDiff {
     static func diff(old: String, new: String) -> [DiffLine] {
         let oldLines = old.components(separatedBy: "\n")
         let newLines = new.components(separatedBy: "\n")

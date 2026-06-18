@@ -3,7 +3,7 @@ import Foundation
 /// Loads AI-generated session facets from `~/.claude/usage-data/facets/`.
 ///
 /// Each file is named `<sessionId>.json` and contains a single `SessionFacets` object.
-nonisolated struct FacetsLoader: FacetsLoading {
+struct FacetsLoader: FacetsLoading {
     let claudeFacetsPath: String
 
     init(claudeFacetsPath: String? = nil) {

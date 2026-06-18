@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-nonisolated enum AnalyticsExportType: String, CaseIterable, Identifiable, Sendable {
+enum AnalyticsExportType: String, CaseIterable, Identifiable, Sendable {
     case dailyActivity = "Daily Activity"
     case modelUsage = "Model Usage"
     case dailyTokens = "Daily Tokens"

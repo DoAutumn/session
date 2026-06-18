@@ -5,7 +5,7 @@ import Foundation
 /// Each line is a JSON object with `display`, `pastedContents`, `timestamp`, and `project` fields.
 /// The file can grow to thousands of entries; this loader streams line-by-line and supports
 /// pagination via `offset` / `limit`.
-nonisolated struct HistoryLoader: HistoryLoading {
+struct HistoryLoader: HistoryLoading {
     let historyFilePath: String
 
     init(historyFilePath: String? = nil) {
@@ -32,6 +32,36 @@ nonisolated struct HistoryLoader: HistoryLoading {
         // Sort by timestamp descending (most recent first)
         entries.sort { $0.timestamp > $1.timestamp }
         return entries
+    }
+
+    /// Groups all entries by sessionId into `HistorySession` objects, sorted newest-first.
+    func loadSessions() -> [HistorySession] {
+        let entries = loadAll()
+
+        var sessionMap: [String: [HistoryEntry]] = [:]
+        var orphans: [HistoryEntry] = []
+
+        for entry in entries {
+            if let sid = entry.sessionId {
+                sessionMap[sid, default: []].append(entry)
+            } else {
+                orphans.append(entry)
+            }
+        }
+
+        var sessions: [HistorySession] = []
+
+        for (sid, sessionEntries) in sessionMap {
+            let sorted = sessionEntries.sorted { $0.timestamp < $1.timestamp }
+            let project = sorted.first?.project ?? ""
+            sessions.append(HistorySession(id: sid, project: project, entries: sorted))
+        }
+
+        for entry in orphans {
+            sessions.append(HistorySession(id: entry.id, project: entry.project, entries: [entry]))
+        }
+
+        return sessions.sorted { $0.startedAt > $1.startedAt }
     }
 
     /// Returns the total number of valid entries without fully parsing them.
@@ -112,6 +142,7 @@ nonisolated struct HistoryLoader: HistoryLoading {
         let pastedContents: [String: String]?
         let timestamp: Double
         let project: String
+        let sessionId: String?
     }
 
     private static func parseLine(_ lineData: Data.SubSequence, index: Int, decoder: JSONDecoder) -> HistoryEntry? {
@@ -125,7 +156,8 @@ nonisolated struct HistoryLoader: HistoryLoading {
             display: raw.display,
             pastedContents: raw.pastedContents ?? [:],
             timestamp: date,
-            project: raw.project
+            project: raw.project,
+            sessionId: raw.sessionId
         )
     }
 

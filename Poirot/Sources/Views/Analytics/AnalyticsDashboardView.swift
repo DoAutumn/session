@@ -176,7 +176,7 @@ struct AnalyticsDashboardView: View {
         } label: {
             Image(systemName: "arrow.clockwise")
                 .foregroundStyle(PoirotTheme.Colors.textTertiary)
-                .symbolEffect(.rotate, value: viewModel.isLoading)
+                .rotateSymbolEffect(value: viewModel.isLoading)
         }
         .disabled(viewModel.isLoading)
         .help("Refresh analytics")

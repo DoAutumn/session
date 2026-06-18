@@ -1,7 +1,7 @@
 import Foundation
 
 /// A single parsed entry from a Claude Code debug log file.
-nonisolated struct DebugLogEntry: Identifiable, Hashable, Sendable {
+struct DebugLogEntry: Identifiable, Hashable, Sendable {
     let id: Int
     let timestamp: Date
     let level: Level

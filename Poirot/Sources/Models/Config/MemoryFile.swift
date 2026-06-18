@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct MemoryFile: Identifiable, Hashable, Sendable {
+struct MemoryFile: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let filename: String

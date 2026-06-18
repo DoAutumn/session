@@ -8,7 +8,7 @@ struct SessionsNavigationView: View {
     private var listSearchQuery = ""
 
     @State
-    private var collapsedProjects: Set<String> = []
+    private var expandedProjects: Set<String> = []
 
     @State
     private var showTimeline = false
@@ -85,14 +85,14 @@ struct SessionsNavigationView: View {
                                 SessionsProjectSection(
                                     project: project,
                                     searchQuery: listSearchQuery,
-                                    isCollapsed: collapsedProjects.contains(project.id),
+                                    isCollapsed: !expandedProjects.contains(project.id),
                                     showAgentSessions: appState.showAgentSessions,
                                     onToggleCollapse: {
                                         withAnimation(.easeInOut(duration: 0.2)) {
-                                            if collapsedProjects.contains(project.id) {
-                                                collapsedProjects.remove(project.id)
+                                            if expandedProjects.contains(project.id) {
+                                                expandedProjects.remove(project.id)
                                             } else {
-                                                collapsedProjects.insert(project.id)
+                                                expandedProjects.insert(project.id)
                                             }
                                         }
                                     }
@@ -401,7 +401,8 @@ private struct SessionsProjectSection: View {
                     .font(PoirotTheme.Typography.picoSemibold)
                     .foregroundStyle(PoirotTheme.Colors.textTertiary)
                     .rotationEffect(.degrees(isCollapsed ? 0 : 90))
-                    .frame(width: 12, height: 18)
+                    .frame(width: 28, height: 32)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -436,7 +437,7 @@ private struct SessionsProjectSection: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, PoirotTheme.Spacing.md)
-        .padding(.vertical, PoirotTheme.Spacing.sm)
+        .padding(.vertical, PoirotTheme.Spacing.xs)
     }
 }
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// A single versioned backup of a file from a Claude Code session.
-nonisolated struct FileVersion: Identifiable, Hashable {
+struct FileVersion: Identifiable, Hashable {
     let id: String
     let fileName: String
     let sessionId: String
@@ -37,7 +37,7 @@ nonisolated struct FileVersion: Identifiable, Hashable {
 }
 
 /// Groups all versions of a single file within a session.
-nonisolated struct FileHistoryEntry: Identifiable, Hashable {
+struct FileHistoryEntry: Identifiable, Hashable {
     let id: String
     let fileName: String
     let versions: [FileVersion]

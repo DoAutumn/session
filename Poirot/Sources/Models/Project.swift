@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct Project: Identifiable, Hashable {
+struct Project: Identifiable, Hashable {
     let id: String
     let name: String
     let path: String

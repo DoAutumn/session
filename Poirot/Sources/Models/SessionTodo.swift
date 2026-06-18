@@ -2,7 +2,7 @@ import Foundation
 
 /// A single todo item from a Claude Code session todo list.
 /// Files live at `~/.claude/todos/<sessionId>-agent-<agentId>.json`.
-nonisolated struct SessionTodo: Codable, Identifiable, Hashable {
+struct SessionTodo: Codable, Identifiable, Hashable {
     /// Synthesized from content hash — the on-disk format has no `id`.
     var id: Int { content.hashValue }
 

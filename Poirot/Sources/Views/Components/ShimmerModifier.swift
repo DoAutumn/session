@@ -94,3 +94,52 @@ struct ShimmerRevealModifier: ViewModifier {
             }
     }
 }
+
+// MARK: - macOS 14 Compatibility
+
+extension View {
+    @ViewBuilder
+    func breatheSymbolEffect(isActive: Bool) -> some View {
+        if #available(macOS 15, *) {
+            self.symbolEffect(.breathe, isActive: isActive)
+        } else {
+            self.symbolEffect(.pulse, isActive: isActive)
+        }
+    }
+
+    @ViewBuilder
+    func rotateSymbolEffect(isActive: Bool) -> some View {
+        if #available(macOS 15, *) {
+            self.symbolEffect(.rotate, isActive: isActive)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func rotateSymbolEffect<V: Equatable>(value: V) -> some View {
+        if #available(macOS 15, *) {
+            self.symbolEffect(.rotate, value: value)
+        } else {
+            self
+        }
+    }
+
+    /// Tracks scroll position to show/hide a "scroll to bottom" button.
+    /// On macOS 14 the button is never shown (degrades gracefully).
+    @ViewBuilder
+    func trackScrollToBottom(_ showScrollToBottom: Binding<Bool>) -> some View {
+        if #available(macOS 15, *) {
+            self.onScrollGeometryChange(for: Bool.self) { geometry in
+                let distanceFromBottom = geometry.contentSize.height
+                    - geometry.contentOffset.y
+                    - geometry.containerSize.height
+                return distanceFromBottom > 100
+            } action: { _, isScrolledUp in
+                showScrollToBottom.wrappedValue = isScrolledUp
+            }
+        } else {
+            self
+        }
+    }
+}

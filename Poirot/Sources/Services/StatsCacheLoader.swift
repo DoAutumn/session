@@ -1,7 +1,7 @@
 import Foundation
 
 /// Loads the pre-computed stats cache from `~/.claude/stats-cache.json`.
-nonisolated enum StatsCacheLoader {
+enum StatsCacheLoader {
     private static let defaultPath: String = {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return "\(home)/.claude/stats-cache.json"

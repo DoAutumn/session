@@ -5,7 +5,7 @@ import Foundation
 /// Files follow the naming convention `<sessionId>-agent-<agentId>.json`
 /// and may also use `<sessionId>.json`. A single session can have multiple
 /// agent files; this loader merges all todos found for the given session ID.
-nonisolated struct TodoLoader: TodoLoading {
+struct TodoLoader: TodoLoading {
     let claudeTodosPath: String
 
     init(claudeTodosPath: String? = nil) {

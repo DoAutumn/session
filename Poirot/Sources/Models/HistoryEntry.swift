@@ -1,12 +1,13 @@
 import Foundation
 
 /// A single prompt from Claude Code's global input history (`~/.claude/history.jsonl`).
-nonisolated struct HistoryEntry: Identifiable, Hashable, Sendable {
+struct HistoryEntry: Identifiable, Hashable, Sendable {
     let id: String
     let display: String
     let pastedContents: [String: String]
     let timestamp: Date
     let project: String
+    let sessionId: String?
 
     /// The last path component of the project path, used as a short label.
     var projectName: String {

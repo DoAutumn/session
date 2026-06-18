@@ -1,7 +1,7 @@
 import Foundation
 
 /// AI-generated session analysis facets from `~/.claude/usage-data/facets/<sessionId>.json`.
-nonisolated struct SessionFacets: Codable, Identifiable, Hashable {
+struct SessionFacets: Codable, Identifiable, Hashable {
     let sessionId: String
     let underlyingGoal: String
     let goalCategories: [String: Int]

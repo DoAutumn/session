@@ -1,12 +1,34 @@
 import Foundation
 
-nonisolated struct Message: Identifiable, Hashable {
+struct Message: Identifiable, Hashable {
     let id: String
     let role: Role
     let content: [ContentBlock]
     let timestamp: Date
     let model: String?
     let tokenUsage: TokenUsage?
+    /// True only when the user message originated from a raw string in the JSONL
+    /// (i.e., the user actually typed this). False for system-injected content
+    /// (skill bodies, interrupt notices, tool results, etc.).
+    let isUserPrompt: Bool
+
+    init(
+        id: String,
+        role: Role,
+        content: [ContentBlock],
+        timestamp: Date,
+        model: String?,
+        tokenUsage: TokenUsage?,
+        isUserPrompt: Bool = false
+    ) {
+        self.id = id
+        self.role = role
+        self.content = content
+        self.timestamp = timestamp
+        self.model = model
+        self.tokenUsage = tokenUsage
+        self.isUserPrompt = isUserPrompt
+    }
 
     enum Role: String, Codable {
         case user
@@ -44,14 +66,14 @@ nonisolated struct Message: Identifiable, Hashable {
     }
 }
 
-nonisolated enum ContentBlock: Hashable {
+enum ContentBlock: Hashable {
     case text(String)
     case toolUse(ToolUse)
     case toolResult(ToolResult)
     case thinking(String)
 }
 
-nonisolated struct ToolUse: Identifiable, Hashable {
+struct ToolUse: Identifiable, Hashable {
     let id: String
     let name: String
     let input: [String: String]
@@ -68,7 +90,7 @@ nonisolated struct ToolUse: Identifiable, Hashable {
     var hasDiffData: Bool { isEdit && oldString != nil && newString != nil }
 }
 
-nonisolated struct ToolResult: Identifiable, Hashable {
+struct ToolResult: Identifiable, Hashable {
     let id: String
     let toolUseId: String
     let content: String
@@ -129,7 +151,7 @@ extension Message {
     }
 }
 
-nonisolated struct TokenUsage: Hashable {
+struct TokenUsage: Hashable {
     let input: Int
     let output: Int
 

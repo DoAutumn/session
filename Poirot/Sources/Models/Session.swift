@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct Session: Identifiable, Hashable {
+struct Session: Identifiable, Hashable {
     let id: String
     let projectPath: String
     let messages: [Message]
@@ -101,10 +101,10 @@ nonisolated struct Session: Identifiable, Hashable {
 
 // MARK: - Helpers
 
-nonisolated private extension String {
-    static let xmlTagRegex = try? NSRegularExpression(pattern: "<[^>]+>")
+private extension String {
+    nonisolated static let xmlTagRegex = try? NSRegularExpression(pattern: "<[^>]+>")
 
-    func strippingXMLTags() -> String {
+    nonisolated func strippingXMLTags() -> String {
         guard let regex = Self.xmlTagRegex else { return self }
         let range = NSRange(startIndex..., in: self)
         let stripped = regex.stringByReplacingMatches(in: self, range: range, withTemplate: "")

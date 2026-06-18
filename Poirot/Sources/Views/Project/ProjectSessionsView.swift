@@ -189,46 +189,93 @@ private struct SessionCard: View {
     private var appState
     @State
     private var isHovered = false
+    @State
+    private var showDeleteConfirm = false
 
     private var isSelected: Bool {
         appState.selectedSession == session
     }
 
     var body: some View {
-        Button {
-            guard appState.selectedSession?.id != session.id else { return }
-            appState.selectedSession = session
-        } label: {
-            VStack(alignment: .leading, spacing: PoirotTheme.Spacing.sm) {
-                Text(HighlightedText.fuzzyAttributedString(session.title, query: filterQuery))
-                    .font(PoirotTheme.Typography.bodyMedium)
-                    .foregroundStyle(PoirotTheme.Colors.textPrimary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-
-                if let preview = session.preview {
-                    Text(HighlightedText.fuzzyAttributedString(preview, query: filterQuery))
-                        .font(PoirotTheme.Typography.caption)
-                        .foregroundStyle(PoirotTheme.Colors.textSecondary)
-                        .lineLimit(4)
+        ZStack(alignment: .topTrailing) {
+            Button {
+                guard appState.selectedSession?.id != session.id else { return }
+                appState.selectedSession = session
+            } label: {
+                VStack(alignment: .leading, spacing: PoirotTheme.Spacing.sm) {
+                    Text(HighlightedText.fuzzyAttributedString(session.title, query: filterQuery))
+                        .font(PoirotTheme.Typography.bodyMedium)
+                        .foregroundStyle(PoirotTheme.Colors.textPrimary)
+                        .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                }
 
-                SessionBadgeRow(session: session)
-                    .padding(.top, PoirotTheme.Spacing.xs)
+                    if let preview = session.preview {
+                        Text(HighlightedText.fuzzyAttributedString(preview, query: filterQuery))
+                            .font(PoirotTheme.Typography.caption)
+                            .foregroundStyle(PoirotTheme.Colors.textSecondary)
+                            .lineLimit(4)
+                            .multilineTextAlignment(.leading)
+                    }
+
+                    SessionBadgeRow(session: session)
+                        .padding(.top, PoirotTheme.Spacing.xs)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+                .cardChrome(isHovered: isHovered, isSelected: isSelected)
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(isSelected ? PoirotTheme.Colors.accent : PoirotTheme.Colors.accent.opacity(0.3))
+                        .frame(width: 3)
+                        .padding(.vertical, PoirotTheme.Spacing.sm)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .cardChrome(isHovered: isHovered, isSelected: isSelected)
-            .overlay(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(isSelected ? PoirotTheme.Colors.accent : PoirotTheme.Colors.accent.opacity(0.3))
-                    .frame(width: 3)
-                    .padding(.vertical, PoirotTheme.Spacing.sm)
+            .buttonStyle(.plain)
+
+            if isHovered {
+                sessionActions
             }
         }
-        .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+        .alert("Delete Session?", isPresented: $showDeleteConfirm) {
+            Button("Delete", role: .destructive) { appState.deleteSession(session) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will permanently remove the session file.")
+        }
+    }
+
+    private var sessionActions: some View {
+        HStack(spacing: 4) {
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString("claude --resume \(session.id)", forType: .string)
+                appState.showToast("Copied to clipboard", icon: "doc.on.doc")
+            } label: {
+                Image(systemName: "doc.on.doc")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoirotTheme.Colors.textSecondary)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(PoirotTheme.Colors.bgCard))
+                    .overlay(Circle().stroke(PoirotTheme.Colors.border.opacity(0.5), lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .help("Copy: claude --resume \(session.id)")
+
+            Button {
+                showDeleteConfirm = true
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoirotTheme.Colors.red)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(PoirotTheme.Colors.bgCard))
+                    .overlay(Circle().stroke(PoirotTheme.Colors.border.opacity(0.5), lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .help("Delete session")
+        }
+        .padding(6)
     }
 }
 
@@ -241,43 +288,90 @@ private struct SessionListRow: View {
     private var appState
     @State
     private var isHovered = false
+    @State
+    private var showDeleteConfirm = false
 
     private var isSelected: Bool {
         appState.selectedSession == session
     }
 
     var body: some View {
-        Button {
-            guard appState.selectedSession?.id != session.id else { return }
-            appState.selectedSession = session
-        } label: {
-            VStack(alignment: .leading, spacing: PoirotTheme.Spacing.sm) {
-                Text(HighlightedText.fuzzyAttributedString(session.title, query: filterQuery))
-                    .font(PoirotTheme.Typography.bodyMedium)
-                    .foregroundStyle(PoirotTheme.Colors.textPrimary)
-                    .lineLimit(1)
+        ZStack(alignment: .trailing) {
+            Button {
+                guard appState.selectedSession?.id != session.id else { return }
+                appState.selectedSession = session
+            } label: {
+                VStack(alignment: .leading, spacing: PoirotTheme.Spacing.sm) {
+                    Text(HighlightedText.fuzzyAttributedString(session.title, query: filterQuery))
+                        .font(PoirotTheme.Typography.bodyMedium)
+                        .foregroundStyle(PoirotTheme.Colors.textPrimary)
+                        .lineLimit(1)
 
-                if let preview = session.preview {
-                    Text(HighlightedText.fuzzyAttributedString(preview, query: filterQuery))
-                        .font(PoirotTheme.Typography.caption)
-                        .foregroundStyle(PoirotTheme.Colors.textSecondary)
-                        .lineLimit(2)
+                    if let preview = session.preview {
+                        Text(HighlightedText.fuzzyAttributedString(preview, query: filterQuery))
+                            .font(PoirotTheme.Typography.caption)
+                            .foregroundStyle(PoirotTheme.Colors.textSecondary)
+                            .lineLimit(2)
+                    }
+
+                    SessionBadgeRow(session: session)
                 }
-
-                SessionBadgeRow(session: session)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(PoirotTheme.Spacing.lg)
+                .cardChrome(isHovered: isHovered, isSelected: isSelected)
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(isSelected ? PoirotTheme.Colors.accent : PoirotTheme.Colors.accent.opacity(0.3))
+                        .frame(width: 3)
+                        .padding(.vertical, PoirotTheme.Spacing.sm)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(PoirotTheme.Spacing.lg)
-            .cardChrome(isHovered: isHovered, isSelected: isSelected)
-            .overlay(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(isSelected ? PoirotTheme.Colors.accent : PoirotTheme.Colors.accent.opacity(0.3))
-                    .frame(width: 3)
-                    .padding(.vertical, PoirotTheme.Spacing.sm)
+            .buttonStyle(.plain)
+
+            if isHovered {
+                sessionActions
             }
         }
-        .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+        .alert("Delete Session?", isPresented: $showDeleteConfirm) {
+            Button("Delete", role: .destructive) { appState.deleteSession(session) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will permanently remove the session file.")
+        }
+    }
+
+    private var sessionActions: some View {
+        HStack(spacing: 4) {
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString("claude --resume \(session.id)", forType: .string)
+                appState.showToast("Copied to clipboard", icon: "doc.on.doc")
+            } label: {
+                Image(systemName: "doc.on.doc")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoirotTheme.Colors.textSecondary)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(PoirotTheme.Colors.bgCard))
+                    .overlay(Circle().stroke(PoirotTheme.Colors.border.opacity(0.5), lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .help("Copy: claude --resume \(session.id)")
+
+            Button {
+                showDeleteConfirm = true
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PoirotTheme.Colors.red)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(PoirotTheme.Colors.bgCard))
+                    .overlay(Circle().stroke(PoirotTheme.Colors.border.opacity(0.5), lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .help("Delete session")
+        }
+        .padding(.trailing, PoirotTheme.Spacing.sm)
     }
 }
 

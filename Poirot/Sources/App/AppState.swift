@@ -303,8 +303,13 @@ final class AppState {
     private(set) var sessionCache: [String: Session] = [:]
 
     var currentProject: Project? {
-        guard let id = selectedProject else { return nil }
-        return projects.first { $0.id == id }
+        guard let id = selectedProject,
+              let project = projects.first(where: { $0.id == id })
+        else { return nil }
+        guard !showAgentSessions else { return project }
+        let filtered = project.sessions.filter { !$0.isSidechain }
+        guard filtered.count != project.sessions.count else { return project }
+        return Project(id: project.id, name: project.name, path: project.path, sessions: filtered)
     }
 
     var filteredSortedProjects: [Project] {
@@ -454,10 +459,13 @@ final class AppState {
         // Remove from cache
         sessionCache.removeValue(forKey: session.id)
 
-        // Remove from projects
+        // Remove from projects; delete project directory when last session is gone
         projects = projects.compactMap { project in
             let remaining = project.sessions.filter { $0.id != session.id }
-            if remaining.isEmpty { return nil }
+            if remaining.isEmpty {
+                try? FileManager.default.removeItem(at: projectDirectoryURL(for: project))
+                return nil
+            }
             if remaining.count == project.sessions.count { return project }
             return Project(id: project.id, name: project.name, path: project.path, sessions: remaining)
         }
