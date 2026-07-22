@@ -1,7 +1,7 @@
-<h1 align="center">POIROT — Feature Showcase</h1>
+<h1 align="center">SESSION — Feature Showcase</h1>
 
 <p align="center">
-  <strong>A visual tour of every feature in Poirot.</strong><br/>
+  <strong>A visual tour of every feature in Session.</strong><br/>
   For installation, architecture, and contributing info, see the <a href="README.md">README</a>.
 </p>
 

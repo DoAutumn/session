@@ -1,7 +1,7 @@
-# POIROT — Project Rules
+# SESSION — Project Rules
 
 ## Overview
-POIROT is a native macOS SwiftUI companion app for Claude Code. It reads session transcripts from `~/.claude/projects/`, displays them in a rich UI, and lets users manage their Claude Code configuration.
+SESSION is a native macOS SwiftUI companion app for Claude Code. It reads session transcripts from `~/.claude/projects/`, displays them in a rich UI, and lets users manage their Claude Code configuration.
 
 ## Architecture
 - **Platform**: macOS 15.0+, Swift 6, Xcode 16+
@@ -9,7 +9,7 @@ POIROT is a native macOS SwiftUI companion app for Claude Code. It reads session
 - **Concurrency**: `SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor` — all types are implicitly `@MainActor` unless opted out with `nonisolated`
 - **DI**: Protocol-driven services injected via SwiftUI `EnvironmentValues`
 - **State**: `@Observable` with `@State` (not `ObservableObject`)
-- **Testing**: Swift Testing (`@Test`, `#expect`, `#require`) with hand-written mocks in `PoirotTests/Mocks/`
+- **Testing**: Swift Testing (`@Test`, `#expect`, `#require`) with hand-written mocks in `SessionTests/Mocks/`
 - **Linting**: SwiftLint (runs as Xcode build phase)
 - **Formatting**: SwiftFormat (see `.swiftformat`)
 
@@ -31,23 +31,23 @@ POIROT is a native macOS SwiftUI companion app for Claude Code. It reads session
 - Refer to the `sf-symbols-expert` skill for comprehensive guidance
 
 ### Design System
-- Follow the design tokens defined in `design/mockups.html` (Poirot palette)
+- Follow the design tokens defined in `design/mockups.html` (Session palette)
 - Warm golden accent (`#E8A642`) for active/selected states
 - Near-black backgrounds for an IDE-like feel
-- Use `PoirotTheme` for all color and spacing constants
+- Use `SessionTheme` for all color and spacing constants
 
 ### Code Style
 - SwiftLint enforced (see `.swiftlint.yml`)
 - SwiftFormat enforced (see `.swiftformat`)
 - No explicit `@MainActor` annotations needed (default isolation handles it)
 - Mark file I/O and heavy computation as `nonisolated`
-- Service protocols have hand-written mocks in `PoirotTests/Mocks/`
+- Service protocols have hand-written mocks in `SessionTests/Mocks/`
 
 ### Parallel Development (Worktrees)
 - When creating a worktree, change `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` to avoid conflicts with running instances
-- Pattern: `fyi.poirot-N` where N is the worktree number (e.g., `fyi.poirot-1`, `fyi.poirot-2`)
-- Determine N by checking existing worktrees or running Poirot instances
-- This allows multiple Poirot builds to run simultaneously during development
+- Pattern: `fyi.session-N` where N is the worktree number (e.g., `fyi.session-1`, `fyi.session-2`)
+- Determine N by checking existing worktrees or running Session instances
+- This allows multiple Session builds to run simultaneously during development
 - Always regenerate the Xcode project after changing: `xcodegen generate`
 - Copy `.claude/` directory (skills, commands, settings) from the main branch to the worktree
 

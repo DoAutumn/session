@@ -1,6 +1,6 @@
-# Contributing to Poirot
+# Contributing to Session
 
-Thanks for your interest in contributing to Poirot! Here's how to get started.
+Thanks for your interest in contributing to Session! Here's how to get started.
 
 ## Prerequisites
 
@@ -16,16 +16,16 @@ brew install swiftlint swiftformat
 ## Building
 
 ```bash
-git clone https://github.com/a7t-ai/poirot.git
-cd Poirot
+git clone https://github.com/DoAutumn/session.git
+cd Session
 brew install swiftlint swiftformat
-open Poirot.xcodeproj
+open Session.xcodeproj
 ```
 
 Build with **Cmd+B** in Xcode, or from the command line:
 
 ```bash
-xcodebuild -scheme Poirot -destination 'platform=macOS' -skipMacroValidation build
+xcodebuild -scheme Session -destination 'platform=macOS' -skipMacroValidation build
 ```
 
 ## Testing
@@ -33,7 +33,7 @@ xcodebuild -scheme Poirot -destination 'platform=macOS' -skipMacroValidation bui
 Run the full test suite:
 
 ```bash
-xcodebuild test -scheme Poirot -destination 'platform=macOS' -skipMacroValidation
+xcodebuild test -scheme Session -destination 'platform=macOS' -skipMacroValidation
 ```
 
 Tests use [Swift Testing](https://developer.apple.com/documentation/testing/) (`@Test`, `#expect`, `#require`). We do not use XCTest for new tests.
@@ -44,17 +44,17 @@ Tests use [Swift Testing](https://developer.apple.com/documentation/testing/) (`
 - **SwiftLint** runs automatically during build (see `.swiftlint.yml`)
 - **SwiftFormat** for formatting (see `.swiftformat`)
 - Use `nonisolated` only for file I/O or heavy computation
-- New service protocols get hand-written mocks in `PoirotTests/Mocks/`
+- New service protocols get hand-written mocks in `SessionTests/Mocks/`
 
 ## Architecture
 
 ```
-Poirot/Sources/
+Session/Sources/
 ├── App/           # App entry point, ContentView, AppState
 ├── Models/        # Value-type structs (Project, Session, Message)
 ├── Protocols/     # Service protocols
 ├── Services/      # Concrete implementations + Environment DI
-├── Theme/         # Design tokens (PoirotTheme)
+├── Theme/         # Design tokens (SessionTheme)
 └── Views/         # SwiftUI views organized by feature
 ```
 

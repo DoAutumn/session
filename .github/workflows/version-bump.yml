@@ -82,15 +82,15 @@ jobs:
           sed -i "s/CURRENT_PROJECT_VERSION: .*/CURRENT_PROJECT_VERSION: $BUILD/" project.yml
 
           # Update Xcode project directly
-          sed -i "s/MARKETING_VERSION = .*/MARKETING_VERSION = $VERSION;/" Poirot.xcodeproj/project.pbxproj
-          sed -i "s/CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $BUILD;/" Poirot.xcodeproj/project.pbxproj
+          sed -i "s/MARKETING_VERSION = .*/MARKETING_VERSION = $VERSION;/" Session.xcodeproj/project.pbxproj
+          sed -i "s/CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $BUILD;/" Session.xcodeproj/project.pbxproj
 
       - name: Commit and tag
         run: |
           VERSION="${{ steps.version.outputs.new_version }}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add project.yml Poirot.xcodeproj/project.pbxproj
+          git add project.yml Session.xcodeproj/project.pbxproj
           git commit -m "Bump version to $VERSION"
           git tag "v$VERSION"
           git push origin main --tags

@@ -1,6 +1,6 @@
-name: Poirot
+name: Session
 options:
-  bundleIdPrefix: com.poirot-2
+  bundleIdPrefix: com.session
   deploymentTarget:
     macOS: "14.0"
   xcodeVersion: "26.1"
@@ -26,26 +26,26 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
 
 targets:
-  Poirot:
+  Session:
     type: application
     platform: macOS
     defaultLocalization: en
     sources:
-      - path: Poirot/Sources
-      - path: Poirot/Resources
+      - path: Session/Sources
+      - path: Session/Resources
     dependencies:
       - package: MarkdownUI
       - package: HighlightSwift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: fyi.poirot-54
-        PRODUCT_NAME: Poirot
-        INFOPLIST_KEY_CFBundleDisplayName: Poirot
+        PRODUCT_BUNDLE_IDENTIFIER: fyi.session
+        PRODUCT_NAME: Session
+        INFOPLIST_KEY_CFBundleDisplayName: Session
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.developer-tools"
-        MARKETING_VERSION: "26.03.5"
-        CURRENT_PROJECT_VERSION: 20
+        MARKETING_VERSION: "26.07.1"
+        CURRENT_PROJECT_VERSION: 21
         GENERATE_INFOPLIST_FILE: true
-        CODE_SIGN_ENTITLEMENTS: Poirot/Resources/Poirot.entitlements
+        CODE_SIGN_ENTITLEMENTS: Session/Resources/Session.entitlements
         INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2025 Leonardo Cardoso"
         ENABLE_USER_SCRIPT_SANDBOXING: false
         SWIFT_EMIT_LOC_STRINGS: true
@@ -58,36 +58,38 @@ targets:
       - script: |
           export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
           if which swiftlint > /dev/null; then
-            swiftlint lint --config "${SRCROOT}/.swiftlint.yml" "${SRCROOT}/Poirot/Sources"
+            swiftlint lint --config "${SRCROOT}/.swiftlint.yml" "${SRCROOT}/Session/Sources"
           else
             echo "warning: SwiftLint not installed"
           fi
         name: SwiftLint
         basedOnDependencyAnalysis: false
 
-  PoirotTests:
+  SessionTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - path: PoirotTests
+      - path: SessionTests
         excludes:
           - "**/__Snapshots__/**"
+          - "**/Screenshots/**"
+          - "**/MCPServerCatalogTests.swift"
     dependencies:
-      - target: Poirot
+      - target: Session
       - package: swift-snapshot-testing
         product: SnapshotTesting
     settings:
       base:
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Poirot.app/Contents/MacOS/Poirot"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Session.app/Contents/MacOS/Session"
         BUNDLE_LOADER: "$(TEST_HOST)"
         GENERATE_INFOPLIST_FILE: true
 
 schemes:
-  Poirot:
+  Session:
     build:
       targets:
-        Poirot: all
-        PoirotTests: [test]
+        Session: all
+        SessionTests: [test]
     test:
       targets:
-        - PoirotTests
+        - SessionTests

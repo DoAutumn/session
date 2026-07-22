@@ -1,0 +1,158 @@
+import HighlightSwift
+@preconcurrency import MarkdownUI
+import SwiftUI
+
+extension Theme {
+    @MainActor
+    static let session = Theme()
+        .text {
+            ForegroundColor(SessionTheme.Colors.textPrimary)
+            FontSize(14 * SessionTheme.Typography.scale)
+        }
+        .code {
+            FontFamilyVariant(.monospaced)
+            FontSize(12 * SessionTheme.Typography.scale)
+            ForegroundColor(SessionTheme.Colors.accent)
+            BackgroundColor(SessionTheme.Colors.bgCode)
+        }
+        .strong {
+            FontWeight(.semibold)
+        }
+        .link {
+            ForegroundColor(SessionTheme.Colors.accent)
+        }
+        .heading1 { configuration in
+            configuration.label
+                .markdownTextStyle {
+                    FontWeight(.semibold)
+                    FontSize(18 * SessionTheme.Typography.scale)
+                    ForegroundColor(SessionTheme.Colors.textPrimary)
+                }
+                .markdownMargin(top: 16, bottom: 12)
+        }
+        .heading2 { configuration in
+            configuration.label
+                .markdownTextStyle {
+                    FontWeight(.semibold)
+                    FontSize(16 * SessionTheme.Typography.scale)
+                    ForegroundColor(SessionTheme.Colors.textPrimary)
+                }
+                .markdownMargin(top: 16, bottom: 10)
+        }
+        .heading3 { configuration in
+            configuration.label
+                .markdownTextStyle {
+                    FontWeight(.semibold)
+                    FontSize(14 * SessionTheme.Typography.scale)
+                    ForegroundColor(SessionTheme.Colors.textPrimary)
+                }
+                .markdownMargin(top: 14, bottom: 8)
+        }
+        .blockquote { configuration in
+            HStack(spacing: 0) {
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(SessionTheme.Colors.accent)
+                    .frame(width: 3)
+
+                configuration.label
+                    .markdownTextStyle {
+                        ForegroundColor(SessionTheme.Colors.textSecondary)
+                        FontStyle(.italic)
+                    }
+                    .padding(.leading, 12)
+            }
+            .markdownMargin(top: 8, bottom: 8)
+        }
+        .codeBlock { configuration in
+            SessionCodeBlockView(configuration: configuration)
+        }
+        .listItem { configuration in
+            configuration.label
+                .markdownMargin(top: 2, bottom: 2)
+        }
+        .paragraph { configuration in
+            configuration.label
+                .markdownMargin(top: 0, bottom: 8)
+                .lineSpacing(4)
+        }
+        .tableCell { configuration in
+            configuration.label
+                .markdownTextStyle {
+                    FontSize(13 * SessionTheme.Typography.scale)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+        }
+}
+
+// MARK: - Code Block with Syntax Highlighting
+
+struct SessionCodeBlockView: View {
+    let configuration: CodeBlockConfiguration
+
+    @State
+    private var attributedCode: AttributedString?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let language = configuration.language {
+                HStack {
+                    Text(language)
+                        .font(SessionTheme.Typography.tiny)
+                        .foregroundStyle(SessionTheme.Colors.textTertiary)
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(SessionTheme.Colors.bgElevated)
+            }
+
+            Group {
+                if let attributedCode {
+                    Text(attributedCode)
+                } else {
+                    Text(configuration.content)
+                        .foregroundStyle(SessionTheme.Colors.textPrimary)
+                }
+            }
+            .font(SessionTheme.Typography.code)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textSelection(.enabled)
+        }
+        .background(SessionTheme.Colors.bgCode)
+        .clipShape(RoundedRectangle(cornerRadius: SessionTheme.Radius.sm))
+        .overlay(
+            RoundedRectangle(cornerRadius: SessionTheme.Radius.sm)
+                .stroke(SessionTheme.Colors.border)
+        )
+        .task(id: configuration.content) {
+            await highlight(
+                code: configuration.content,
+                language: configuration.language
+            )
+        }
+    }
+
+    private func highlight(code: String, language: String?) async {
+        guard let lang = language else { return }
+
+        do {
+            let result = try await SessionHighlight.shared.request(
+                code,
+                mode: .languageAlias(lang),
+                colors: .dark(.xcode)
+            )
+            attributedCode = result.attributedText
+        } catch {
+            // Fall back to plain text on error
+        }
+    }
+}
+
+// MARK: - Highlight Singleton
+
+private enum SessionHighlight {
+    static let shared = HighlightSwift.Highlight()
+}

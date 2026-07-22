@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-and-release:
-    if: github.repository == 'a7t-ai/poirot'
+    if: github.repository == 'DoAutumn/session'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -49,10 +49,10 @@ jobs:
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          xcodebuild -scheme Poirot \
+          xcodebuild -scheme Session \
             -configuration Release \
             -destination 'platform=macOS' \
-            -archivePath build/Poirot.xcarchive \
+            -archivePath build/Session.xcarchive \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             ENABLE_HARDENED_RUNTIME=YES \
             archive
@@ -60,19 +60,19 @@ jobs:
       - name: Export App
         run: |
           xcodebuild -exportArchive \
-            -archivePath build/Poirot.xcarchive \
+            -archivePath build/Session.xcarchive \
             -exportPath build/export \
             -exportOptionsPlist ExportOptions.plist
 
       - name: Create DMG
         run: |
           mkdir -p build/dmg
-          cp -r build/export/Poirot.app build/dmg/
+          cp -r build/export/Session.app build/dmg/
           ln -s /Applications build/dmg/Applications
-          hdiutil create -volname "Poirot" \
+          hdiutil create -volname "Session" \
             -srcfolder build/dmg \
             -ov -format UDZO \
-            build/Poirot-${GITHUB_REF_NAME}.dmg
+            build/Session-${GITHUB_REF_NAME}.dmg
 
       - name: Notarize DMG
         env:
@@ -83,7 +83,7 @@ jobs:
           mkdir -p ~/private_keys
           echo -n "$APPLE_API_KEY_BASE64" | base64 --decode -o ~/private_keys/AuthKey_${APPLE_API_KEY_ID}.p8
 
-          RESULT=$(xcrun notarytool submit build/Poirot-${GITHUB_REF_NAME}.dmg \
+          RESULT=$(xcrun notarytool submit build/Session-${GITHUB_REF_NAME}.dmg \
             --key ~/private_keys/AuthKey_${APPLE_API_KEY_ID}.p8 \
             --key-id "$APPLE_API_KEY_ID" \
             --issuer "$APPLE_API_ISSUER_ID" \
@@ -107,7 +107,7 @@ jobs:
         continue-on-error: true
         run: |
           for i in $(seq 1 10); do
-            if xcrun stapler staple build/Poirot-${GITHUB_REF_NAME}.dmg; then
+            if xcrun stapler staple build/Session-${GITHUB_REF_NAME}.dmg; then
               echo "Stapled successfully on attempt $i"
               exit 0
             fi
@@ -119,7 +119,7 @@ jobs:
       - name: Compute SHA256
         id: sha
         run: |
-          SHA=$(shasum -a 256 build/Poirot-${GITHUB_REF_NAME}.dmg | awk '{print $1}')
+          SHA=$(shasum -a 256 build/Session-${GITHUB_REF_NAME}.dmg | awk '{print $1}')
           echo "sha256=$SHA" >> $GITHUB_OUTPUT
 
       - name: Generate release body
@@ -134,7 +134,7 @@ jobs:
           PREV_TAG=$(git tag --sort=-version:refname | grep -E '^v[0-9]' | sed -n '2p')
 
           # Start release body
-          echo "## Poirot ${VERSION}" > /tmp/release-body.md
+          echo "## Session ${VERSION}" > /tmp/release-body.md
           echo "" >> /tmp/release-body.md
 
           if [ -n "$PREV_TAG" ]; then
@@ -167,19 +167,18 @@ jobs:
           echo "" >> /tmp/release-body.md
           echo "### Install via Homebrew" >> /tmp/release-body.md
           echo '```bash' >> /tmp/release-body.md
-          echo "brew tap a7t-ai/poirot" >> /tmp/release-body.md
-          echo "brew install --cask poirot" >> /tmp/release-body.md
+          echo "brew install --cask DoAutumn/tap/claude-session" >> /tmp/release-body.md
           echo '```' >> /tmp/release-body.md
           echo "" >> /tmp/release-body.md
           echo "### Manual Download" >> /tmp/release-body.md
-          echo "Download \`Poirot-${VERSION}.dmg\`, open it, and drag Poirot to Applications." >> /tmp/release-body.md
+          echo "Download \`Session-${VERSION}.dmg\`, open it, and drag Session to Applications." >> /tmp/release-body.md
           echo "" >> /tmp/release-body.md
           echo "**SHA-256:** \`${SHA}\`" >> /tmp/release-body.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: build/Poirot-${{ github.ref_name }}.dmg
+          files: build/Session-${{ github.ref_name }}.dmg
           body_path: /tmp/release-body.md
           draft: false
           prerelease: false
@@ -191,34 +190,34 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           SHA="${{ steps.sha.outputs.sha256 }}"
 
-          git clone https://x-access-token:${TAP_GITHUB_TOKEN}@github.com/a7t-ai/homebrew-poirot.git /tmp/tap
+          git clone https://x-access-token:${TAP_GITHUB_TOKEN}@github.com/DoAutumn/homebrew-tap.git /tmp/tap
           cd /tmp/tap
 
-          cat > Casks/poirot.rb << CASK
-          cask "poirot" do
+          cat > Casks/claude-session.rb << CASK
+          cask "claude-session" do
             version "${VERSION}"
             sha256 "${SHA}"
 
-            url "https://github.com/a7t-ai/poirot/releases/download/v#{version}/Poirot-v#{version}.dmg"
-            name "Poirot"
-            desc "Native macOS companion for Claude Code"
-            homepage "https://github.com/a7t-ai/poirot"
+            url "https://github.com/DoAutumn/session/releases/download/v#{version}/Session-v#{version}.dmg"
+            name "Session"
+            desc "Native macOS companion for Claude Code and Cursor sessions"
+            homepage "https://github.com/DoAutumn/session"
 
             depends_on macos: ">= :sequoia"
 
-            app "Poirot.app"
+            app "Session.app"
 
             zap trash: [
-              "~/Library/Preferences/com.leonardocardoso.Poirot.plist",
-              "~/Library/Caches/com.leonardocardoso.Poirot",
+              "~/Library/Preferences/fyi.session.plist",
+              "~/Library/Caches/fyi.session",
             ]
           end
           CASK
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Casks/poirot.rb
-          git commit -m "Update Poirot to ${VERSION}"
+          git add Casks/claude-session.rb
+          git commit -m "Update Session to ${VERSION}"
           git push
 
       - name: Cleanup keychain
