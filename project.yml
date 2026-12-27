@@ -42,8 +42,8 @@ targets:
         PRODUCT_NAME: Session
         INFOPLIST_KEY_CFBundleDisplayName: Session
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.developer-tools"
-        MARKETING_VERSION: "26.07.1"
-        CURRENT_PROJECT_VERSION: 21
+        MARKETING_VERSION: "26.12.1"
+        CURRENT_PROJECT_VERSION: 22
         GENERATE_INFOPLIST_FILE: true
         CODE_SIGN_ENTITLEMENTS: Session/Resources/Session.entitlements
         INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2025 Leonardo Cardoso"
