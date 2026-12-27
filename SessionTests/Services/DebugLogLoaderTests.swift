@@ -184,6 +184,28 @@ struct DebugLogLoaderTests {
         #expect(entries[1].level == .error)
     }
 
+    // MARK: - existingDirectoryPath Tests
+
+    @Test
+    func existingDirectoryPath_missingDirectory_returnsNilWithoutCreating() {
+        let missingPath = FileManager.default.temporaryDirectory
+            .appendingPathComponent("session-debug-missing-\(UUID().uuidString)")
+            .path
+        let loader = DebugLogLoader(claudeDebugPath: missingPath)
+
+        #expect(loader.existingDirectoryPath() == nil)
+        #expect(!FileManager.default.fileExists(atPath: missingPath))
+    }
+
+    @Test
+    func existingDirectoryPath_existingDirectory_returnsPath() throws {
+        let dir = try makeTempDebugDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let loader = DebugLogLoader(claudeDebugPath: dir.path)
+        #expect(loader.existingDirectoryPath() == dir.path)
+    }
+
     // MARK: - hasLog Tests
 
     @Test

@@ -53,6 +53,18 @@ struct DebugLogLoader: Sendable {
         let totalCount: Int
     }
 
+    /// Path of the debug directory when it already exists. Does not create it.
+    func existingDirectoryPath() -> String? {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(
+            atPath: claudeDebugPath,
+            isDirectory: &isDirectory
+        ), isDirectory.boolValue else {
+            return nil
+        }
+        return claudeDebugPath
+    }
+
     /// Whether a debug log file exists for the given session ID.
     func hasLog(for sessionId: String) -> Bool {
         let path = (claudeDebugPath as NSString)

@@ -119,17 +119,6 @@ struct ContentView: View {
         }
         .onAppear {
             restartFileWatcher()
-            if facetsWatcher == nil, appState.providerKind == .claudeCode {
-                let fWatcher = FileWatcher { [weak appState] in
-                    appState?.refreshID = UUID()
-                }
-                let facetsPath = FacetsLoader().claudeFacetsPath
-                let fm = FileManager.default
-                if fm.fileExists(atPath: facetsPath) {
-                    fWatcher.start(path: facetsPath)
-                    facetsWatcher = fWatcher
-                }
-            }
         }
         .onDisappear {
             fileWatcher?.stop()
@@ -145,7 +134,7 @@ struct ContentView: View {
         )) { item in
             DebugLogView(sessionId: item.sessionId)
         }
-        .onAppear {
+        .onChange(of: appState.refreshID) { _, _ in
             startDebugFileWatcher()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
@@ -293,6 +282,8 @@ struct ContentView: View {
                 facetsWatcher = fWatcher
             }
         }
+
+        restartDebugFileWatcher()
     }
 
     private func loadProjectsInBatches() async {
@@ -437,17 +428,16 @@ struct ContentView: View {
 // MARK: - Debug File Watcher
 
 extension ContentView {
+    func restartDebugFileWatcher() {
+        debugFileWatcher?.stop()
+        debugFileWatcher = nil
+        startDebugFileWatcher()
+    }
+
     func startDebugFileWatcher() {
         guard debugFileWatcher == nil else { return }
-        let debugPath = DebugLogLoader().claudeDebugPath
-        let fm = FileManager.default
-        // Create the directory if it doesn't exist so the watcher can attach
-        if !fm.fileExists(atPath: debugPath) {
-            try? fm.createDirectory(
-                atPath: debugPath,
-                withIntermediateDirectories: true
-            )
-        }
+        guard appState.providerKind == .claudeCode else { return }
+        guard let debugPath = DebugLogLoader().existingDirectoryPath() else { return }
         let watcher = FileWatcher { [weak appState] in
             appState?.refreshID = UUID()
         }
